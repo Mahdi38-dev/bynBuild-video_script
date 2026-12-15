@@ -45,7 +45,25 @@ jobs:
               s = s.replace('minSdk = flutter.minSdkVersion', 'minSdk = 23')
               s = s.replace('compileSdk = flutter.compileSdkVersion', 'compileSdk = 36')
               p.write_text(s)
-          # Disable Gradle's file-system watcher to avoid duplicate-watch errors on runners.
+          # Apply compileSdk to every Android module, including Flutter plugins such as file_picker.
+          root_gradle = Path("android/build.gradle.kts")
+          root_text = root_gradle.read_text()
+          marker = "// CI: align Android library modules with the app compile SDK."
+          if marker not in root_text:
+              root_text += '''
+
+          // CI: align Android library modules with the app compile SDK.
+          subprojects {
+              afterEvaluate {
+                  val androidExtension = extensions.findByName("android")
+                  if (androidExtension is com.android.build.gradle.BaseExtension) {
+                      androidExtension.compileSdkVersion(36)
+                  }
+              }
+          }
+          '''
+              root_gradle.write_text(root_text)
+          # Disable Gradle's virtual file-system watcher on GitHub-hosted runners.
           gp = Path("android/gradle.properties")
           props = gp.read_text() if gp.exists() else ""
           if "org.gradle.vfs.watch=" not in props:
