@@ -43,7 +43,13 @@ jobs:
           if p.exists():
               s = p.read_text()
               s = s.replace('minSdk = flutter.minSdkVersion', 'minSdk = 23')
+              s = s.replace('compileSdk = flutter.compileSdkVersion', 'compileSdk = 36')
               p.write_text(s)
+          # Disable Gradle's file-system watcher to avoid duplicate-watch errors on runners.
+          gp = Path("android/gradle.properties")
+          props = gp.read_text() if gp.exists() else ""
+          if "org.gradle.vfs.watch=" not in props:
+              gp.write_text(props + "\\norg.gradle.vfs.watch=false\\n")
           PY
           rm -rf test
 
