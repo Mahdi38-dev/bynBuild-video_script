@@ -1,0 +1,60 @@
+name: Build Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Generate Android platform
+        run: flutter create --platforms=android --org com.example .
+
+      - name: Install custom Android activity and permissions
+        shell: bash
+        run: |
+          mkdir -p android/app/src/main/kotlin/com/example/video_script_extractor
+          cp android_src/MainActivity.kt android/app/src/main/kotlin/com/example/video_script_extractor/MainActivity.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          marker = '<application'
+          if 'android.permission.INTERNET' not in s:
+              s = s.replace(marker, '<uses-permission android:name="android.permission.INTERNET"/>\n    ' + marker, 1)
+          p.write_text(s)
+          p = Path("android/app/build.gradle.kts")
+          if p.exists():
+              s = p.read_text()
+              s = s.replace('minSdk = flutter.minSdkVersion', 'minSdk = 23')
+              p.write_text(s)
+          PY
+          rm -rf test
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-script-extractor-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
